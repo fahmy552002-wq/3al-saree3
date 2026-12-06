@@ -23,6 +23,15 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   requireRole(request, "customer");
   const pickup = requiredText(request.data?.pickup, "pickup");
   const destination = requiredText(request.data?.destination, "destination");
+  const pickupLat = Number(request.data?.pickupLat);
+  const pickupLng = Number(request.data?.pickupLng);
+  const destinationLat = Number(request.data?.destinationLat);
+  const destinationLng = Number(request.data?.destinationLng);
+  for (const [name, value] of Object.entries({ pickupLat, pickupLng, destinationLat, destinationLng })) {
+    if (!Number.isFinite(value) || value < -180 || value > 180) {
+      throw new HttpsError("invalid-argument", "إحداثيات غير صحيحة: " + name);
+    }
+  }
   const vehicle = request.data?.vehicle;
   if (!["motorcycle", "car"].includes(vehicle)) {
     throw new HttpsError("invalid-argument", "نوع المركبة غير صحيح.");
@@ -40,7 +49,7 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   const ride = {
     customerId: request.auth.uid,
     driverId: null,
-    pickup, destination, vehicle, area,
+    pickup, destination, pickupLat, pickupLng, destinationLat, destinationLng, vehicle, area,
     distanceKm: km, ratePerKm: rate,
     fare, serviceFee, total: fare + serviceFee,
     status: "searching",
@@ -50,7 +59,8 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   const requestCard = { pickup, destination, vehicle, area, distanceKm: km, estimatedTotal: ride.total, createdAt: ride.createdAt };
   const updates = {};
   updates["rides/" + ref.key] = ride;
-  updates["rideRequests/" + ref.key] = requestCard;
+  updates["rideRequests/" + ref.key] = { ...requestCard, pickupLat, pickupLng, destinationLat, destinationLng };
+  updates["customerRides/" + request.auth.uid + "/" + ref.key] = ride;
   await db.ref().update(updates);
   return { rideId: ref.key, ...ride };
 });
@@ -67,7 +77,12 @@ exports.acceptRide = onCall({ region: "europe-west1" }, async (request) => {
     return ride;
   }, undefined, false);
   if (!result.committed) throw new HttpsError("aborted", "الرحلة اتقبلت من كابتن آخر أو لم تعد متاحة.");
-  await db.ref("rideRequests/" + rideId).remove();
+  const ride = result.snapshot.val();
+  const updates = {};
+  updates["rideRequests/" + rideId] = null;
+  updates["customerRides/" + ride.customerId + "/" + rideId] = ride;
+  updates["driverRides/" + request.auth.uid + "/" + rideId] = ride;
+  await db.ref().update(updates);
   return { rideId, status: "accepted" };
 });
 
@@ -96,7 +111,23 @@ exports.updateRideStatus = onCall({ region: "europe-west1" }, async (request) =>
     return ride;
   }, undefined, false);
   if (!result.committed) throw new HttpsError("failed-precondition", "لا يمكن تغيير حالة الرحلة.");
+  const ride = result.snapshot.val();
+  const updates = {};
+  updates["customerRides/" + ride.customerId + "/" + rideId] = ride;
+  if (ride.driverId) updates["driverRides/" + ride.driverId + "/" + rideId] = ride;
+  await db.ref().update(updates);
   return { rideId, status };
+});
+
+exports.updateDriverLocation = onCall({ region: "europe-west1" }, async (request) => {
+  requireRole(request, "driver");
+  const lat = Number(request.data?.lat);
+  const lng = Number(request.data?.lng);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new HttpsError("invalid-argument", "إحداثيات الموقع غير صحيحة.");
+  }
+  await db.ref("driverLocations/" + request.auth.uid).set({ lat, lng, updatedAt: Date.now(), online: request.data?.online === true });
+  return { success: true };
 });
 
 exports.setUserRole = onCall({ region: "europe-west1" }, async (request) => {
