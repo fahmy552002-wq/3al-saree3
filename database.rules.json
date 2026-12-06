@@ -1,0 +1,18 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rides": {
+      "$rideId": {
+        ".read": "auth != null && (data.child('customerId').val() == auth.uid || data.child('driverId').val() == auth.uid || auth.token.role == 'admin' || (data.child('status').val() == 'searching' && auth.token.role == 'driver'))",
+        ".write": false
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
+        ".write": "auth != null && auth.uid == $uid && (!data.exists() || newData.child('role').val() == data.child('role').val())"
+      }
+    }
+  }
+}
