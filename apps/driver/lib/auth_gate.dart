@@ -91,6 +91,7 @@ class _AuthGateState extends State<AuthGate> {
         'displayName': name,
         'appType': '$appType',
       });
+      await _auth.currentUser?.getIdToken(true);
       if (mounted) setState(() { _needsName = false; _authorized = true; _busy = false; });
     } catch (e) {
       if (mounted) setState(() { _busy = false; _error = 'تعذر حفظ بيانات الحساب. تأكد من نشر وظائف Firebase. $e'; });
