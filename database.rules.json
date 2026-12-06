@@ -9,9 +9,27 @@
         ".write": false
       }
     },
+    "customerRides": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
+        ".write": false
+      }
+    },
+    "driverRides": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
+        ".write": false
+      }
+    },
     "rideRequests": {
       ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')",
       ".write": false
+    },
+    "driverLocations": {
+      ".read": "auth != null && (auth.token.role == 'customer' || auth.token.role == 'driver' || auth.token.role == 'admin')",
+      "$uid": {
+        ".write": false
+      }
     },
     "users": {
       "$uid": {
