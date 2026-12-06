@@ -26,7 +26,7 @@
       ".write": false
     },
     "driverLocations": {
-      ".read": "auth != null && (auth.token.role == 'customer' || auth.token.role == 'driver' || auth.token.role == 'admin')",
+      ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')",
       "$uid": {
         ".write": false
       }
@@ -34,7 +34,7 @@
     "users": {
       "$uid": {
         ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
-        ".write": "auth != null && auth.uid == $uid && (!data.exists() || newData.child('role').val() == data.child('role').val())"
+        ".write": "false"
       }
     }
   }
