@@ -34,8 +34,8 @@ jobs:
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
+          import json
           import os
-          import re
 
           app = os.environ["APP_NAME"]
           package_ids = {
@@ -46,74 +46,50 @@ jobs:
           package = package_ids[app]
           android = Path("android")
 
-          settings = next((p for p in [android / "settings.gradle.kts", android / "settings.gradle"] if p.exists()), None)
-          if settings is None:
-              raise SystemExit("Gradle settings file was not generated")
+          settings = next((p for p in (android / "settings.gradle.kts", android / "settings.gradle") if p.exists()), None)
+          app_gradle = next((p for p in (android / "app" / "build.gradle.kts", android / "app" / "build.gradle") if p.exists()), None)
+          if settings is None or app_gradle is None:
+              raise SystemExit("Flutter Android Gradle files were not generated")
 
-          s = settings.read_text()
-          if "com.google.gms.google-services" not in s:
-              if settings.suffix == ".kts":
-                  line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
-              else:
-                  line = "    id 'com.google.gms.google-services' version '4.4.2' apply false"
-              lines = s.splitlines()
-              index = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
-              if index is None:
-                  raise SystemExit("Could not locate plugins block in Gradle settings")
-              lines.insert(index + 1, line)
-              s = "\n".join(lines) + "\n"
-                  raise SystemExit("Could not locate plugins block in Gradle settings")
-              settings.write_text(s)
+          settings_text = settings.read_text()
+          if "com.google.gms.google-services" not in settings_text:
+              lines = settings_text.splitlines()
+              block = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
+              if block is None:
+                  raise SystemExit("Could not locate settings plugins block")
+              plugin = ('    id("com.google.gms.google-services") version "4.4.2" apply false'
+                        if settings.suffix == ".kts" else
+                        "    id 'com.google.gms.google-services' version '4.4.2' apply false")
+              lines.insert(block + 1, plugin)
+              settings.write_text("\n".join(lines) + "\n")
 
-          app_gradle = next((p for p in [android / "app" / "build.gradle.kts", android / "app" / "build.gradle"] if p.exists()), None)
-          if app_gradle is None:
-              raise SystemExit("App Gradle file was not generated")
-
-          s = app_gradle.read_text()
-          if "com.google.gms.google-services" not in s:
-              if app_gradle.suffix == ".kts":
-                  plugin_line = '    id("com.google.gms.google-services")'
-              else:
-                  plugin_line = "    id 'com.google.gms.google-services'"
-              lines = s.splitlines()
-              index = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
-              if index is None:
-                  raise SystemExit("Could not locate plugins block in Gradle settings")
-              lines.insert(index + 1, line)
-              s = "\n".join(lines) + "\n"
+          app_text = app_gradle.read_text()
+          if "com.google.gms.google-services" not in app_text:
+              lines = app_text.splitlines()
+              block = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
+              if block is None:
                   raise SystemExit("Could not locate app plugins block")
-          lines = s.splitlines()
-          index = next((i for i, value in enumerate(lines) if value.strip().startswith("applicationId")), None)
-          if index is None:
-              raise SystemExit("Could not find applicationId in app Gradle file")
-          if app_gradle.suffix == ".kts":
-              lines[index] = '    applicationId = "' + package + '"'
+              plugin = ('    id("com.google.gms.google-services")'
+                        if app_gradle.suffix == ".kts" else
+                        "    id 'com.google.gms.google-services'")
+              lines.insert(block + 1, plugin)
           else:
-              lines[index] = '    applicationId "' + package + '"'
-          s = "\n".join(lines) + "\n"
-          app_gradle.write_text(s)
-          PY
+              lines = app_text.splitlines()
 
-      - name: Validate Firebase package configuration
-        working-directory: apps/${{ matrix.app }}
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          import os
-          expected = {
-              "customer": "com.alsaree3.customer",
-              "driver": "com.alsaree3.captain",
-              "admin": "com.alsaree3.admin",
-          }[os.environ["APP_NAME"]]
-          data = json.loads(Path("android/app/google-services.json").read_text())
-          packages = [c["client_info"]["android_client_info"]["package_name"] for c in data["client"]]
-          if expected not in packages:
-              raise SystemExit(f"Firebase config does not contain {expected}")
-          print(f"Firebase config OK for {expected}")
+          app_id = next((i for i, value in enumerate(lines) if value.strip().startswith("applicationId")), None)
+          if app_id is None:
+              raise SystemExit("Could not locate applicationId")
+          lines[app_id] = (f'    applicationId = "{package}"'
+                           if app_gradle.suffix == ".kts" else
+                           f'    applicationId "{package}"')
+          app_gradle.write_text("\n".join(lines) + "\n")
+
+          config = json.loads(Path("android/app/google-services.json").read_text())
+          packages = [c["client_info"]["android_client_info"]["package_name"] for c in config["client"]]
+          if package not in packages:
+              raise SystemExit(f"Firebase config does not contain {package}")
+          print(f"Firebase and package setup OK: {package}")
           PY
-        env:
-          APP_NAME: ${{ matrix.app }}
 
       - name: Build release APK
         working-directory: apps/${{ matrix.app }}
