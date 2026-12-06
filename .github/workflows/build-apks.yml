@@ -29,8 +29,10 @@ jobs:
         shell: bash
         env:
           APP_NAME: ${{ matrix.app }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "$MAPS_API_KEY" ]; then echo "Missing GitHub Actions secret MAPS_API_KEY"; exit 1; fi
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
@@ -83,6 +85,16 @@ jobs:
                            if app_gradle.suffix == ".kts" else
                            f'    applicationId "{package}"')
           app_gradle.write_text("\n".join(lines) + "\n")
+
+          manifest = android / "app" / "src" / "main" / "AndroidManifest.xml"
+          manifest_text = manifest.read_text()
+          if "com.google.android.geo.API_KEY" not in manifest_text:
+              marker = "</application>"
+              meta = ('        <meta-data android:name="com.google.android.geo.API_KEY" '
+                      'android:value="' + os.environ["MAPS_API_KEY"] + '" />\\n    ')
+              if marker not in manifest_text:
+                  raise SystemExit("Could not locate Android manifest application tag")
+              manifest.write_text(manifest_text.replace(marker, meta + marker))
 
           config = json.loads(Path("android/app/google-services.json").read_text())
           packages = [c["client_info"]["android_client_info"]["package_name"] for c in config["client"]]
