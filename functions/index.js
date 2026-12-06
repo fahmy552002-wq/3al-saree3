@@ -142,3 +142,27 @@ exports.setUserRole = onCall({ region: "europe-west1" }, async (request) => {
   await getAuth().setCustomUserClaims(uid, { ...(user.customClaims || {}), role });
   return { uid, role };
 });
+
+
+exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "سجل الدخول برقم الهاتف أولاً.");
+  const displayName = requiredText(request.data?.displayName, "displayName");
+  if (displayName.length < 2 || displayName.length > 40) {
+    throw new HttpsError("invalid-argument", "اسم المستخدم يجب أن يكون من حرفين إلى 40 حرفاً.");
+  }
+  const appType = request.data?.appType;
+  if (!["customer", "driver"].includes(appType)) {
+    throw new HttpsError("invalid-argument", "نوع التطبيق غير صحيح.");
+  }
+  const user = await require("firebase-admin/auth").getAuth().getUser(request.auth.uid);
+  const profileRef = db.ref("users/" + request.auth.uid);
+  const existing = (await profileRef.get()).val() || {};
+  await profileRef.update({
+    displayName,
+    phoneNumber: user.phoneNumber || request.auth.token.phone_number || null,
+    appType,
+    createdAt: existing.createdAt || Date.now(),
+    updatedAt: Date.now()
+  });
+  return { success: true, displayName };
+});
