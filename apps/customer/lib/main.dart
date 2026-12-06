@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'auth_gate.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -26,7 +27,7 @@ class Saree3App extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: gold, brightness: Brightness.dark),
       useMaterial3: true,
     ),
-    home: const Directionality(textDirection: TextDirection.rtl, child: CustomerMapScreen()),
+    home: AuthGate(child: const Directionality(textDirection: TextDirection.rtl, child: CustomerMapScreen())),
   );
 }
 
