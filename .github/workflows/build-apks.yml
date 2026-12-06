@@ -56,8 +56,12 @@ jobs:
                   line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
               else:
                   line = "    id 'com.google.gms.google-services' version '4.4.2' apply false"
-              s, count = re.subn(r"plugins\\s*\\{", lambda m: m.group(0) + "\\n" + line, s, count=1)
-              if count != 1:
+              lines = s.splitlines()
+              index = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
+              if index is None:
+                  raise SystemExit("Could not locate plugins block in Gradle settings")
+              lines.insert(index + 1, line)
+              s = "\n".join(lines) + "\n"
                   raise SystemExit("Could not locate plugins block in Gradle settings")
               settings.write_text(s)
 
@@ -71,12 +75,22 @@ jobs:
                   plugin_line = '    id("com.google.gms.google-services")'
               else:
                   plugin_line = "    id 'com.google.gms.google-services'"
-              s, count = re.subn(r"plugins\\s*\\{", lambda m: m.group(0) + "\\n" + plugin_line, s, count=1)
-              if count != 1:
+              lines = s.splitlines()
+              index = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
+              if index is None:
+                  raise SystemExit("Could not locate plugins block in Gradle settings")
+              lines.insert(index + 1, line)
+              s = "\n".join(lines) + "\n"
                   raise SystemExit("Could not locate app plugins block")
-          s, count = re.subn(r'applicationId\\s*(?:=\\s*)?["\\'][^"\\']+["\\']', lambda m: ('applicationId = "' + package + '"' if app_gradle.suffix == ".kts" else 'applicationId "' + package + '"'), s, count=1)
-          if count != 1:
-              raise SystemExit("Could not set applicationId in app Gradle file")
+          lines = s.splitlines()
+          index = next((i for i, value in enumerate(lines) if value.strip().startswith("applicationId")), None)
+          if index is None:
+              raise SystemExit("Could not find applicationId in app Gradle file")
+          if app_gradle.suffix == ".kts":
+              lines[index] = '    applicationId = "' + package + '"'
+          else:
+              lines[index] = '    applicationId "' + package + '"'
+          s = "\n".join(lines) + "\n"
           app_gradle.write_text(s)
           PY
 
