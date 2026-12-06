@@ -27,12 +27,13 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   if (!["motorcycle", "car"].includes(vehicle)) {
     throw new HttpsError("invalid-argument", "نوع المركبة غير صحيح.");
   }
-  const area = request.data?.area === "downtown" ? "downtown" : "busy";
+  const area = ["quiet", "medium", "crowded", "downtown"].includes(request.data?.area) ? request.data.area : "crowded";
   const km = Number(request.data?.distanceKm);
   if (!Number.isFinite(km) || km <= 0 || km > 200) {
     throw new HttpsError("invalid-argument", "المسافة غير صحيحة.");
   }
-  const rate = vehicle === "motorcycle" ? (area === "downtown" ? 8 : 8) : (area === "downtown" ? 10 : 10);
+  const rates = { quiet: { motorcycle: 4, car: 6 }, medium: { motorcycle: 6, car: 8 }, crowded: { motorcycle: 8, car: 10 }, downtown: { motorcycle: 8, car: 10 } };
+  const rate = rates[area][vehicle];
   const fare = Math.ceil(km * rate);
   const serviceFee = Math.ceil(fare * 0.05);
   const ref = db.ref("rides").push();
@@ -46,7 +47,11 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
-  await ref.set(ride);
+  const requestCard = { pickup, destination, vehicle, area, distanceKm: km, estimatedTotal: ride.total, createdAt: ride.createdAt };
+  const updates = {};
+  updates["rides/" + ref.key] = ride;
+  updates["rideRequests/" + ref.key] = requestCard;
+  await db.ref().update(updates);
   return { rideId: ref.key, ...ride };
 });
 
@@ -62,6 +67,7 @@ exports.acceptRide = onCall({ region: "europe-west1" }, async (request) => {
     return ride;
   }, undefined, false);
   if (!result.committed) throw new HttpsError("aborted", "الرحلة اتقبلت من كابتن آخر أو لم تعد متاحة.");
+  await db.ref("rideRequests/" + rideId).remove();
   return { rideId, status: "accepted" };
 });
 
