@@ -185,3 +185,7 @@ class _AuthGateState extends State<AuthGate> {
     ));
   }
 }
+
+
+const String appType = 'driver';
+const String appLabel = 'الكابتن';
