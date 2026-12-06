@@ -29,7 +29,6 @@ jobs:
         shell: bash
         env:
           APP_NAME: ${{ matrix.app }}
-          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set -euo pipefail
           cp google-services.json android/app/google-services.json
@@ -87,13 +86,14 @@ jobs:
 
           manifest = android / "app" / "src" / "main" / "AndroidManifest.xml"
           manifest_text = manifest.read_text()
-          if "com.google.android.geo.API_KEY" not in manifest_text:
-              marker = "</application>"
-              meta = ('        <meta-data android:name="com.google.android.geo.API_KEY" '
-                      'android:value="' + os.environ.get("MAPS_API_KEY", "MISSING_GOOGLE_MAPS_API_KEY") + '" />\\n    ')
-              if marker not in manifest_text:
-                  raise SystemExit("Could not locate Android manifest application tag")
-              manifest.write_text(manifest_text.replace(marker, meta + marker))
+          permissions = [
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+          ]
+          for permission in permissions:
+              if permission not in manifest_text:
+                  manifest_text = manifest_text.replace("<application", permission + "\\n    <application", 1)
+          manifest.write_text(manifest_text)
 
           config = json.loads(Path("android/app/google-services.json").read_text())
           packages = [c["client_info"]["android_client_info"]["package_name"] for c in config["client"]]
