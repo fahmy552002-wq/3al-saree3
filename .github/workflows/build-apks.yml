@@ -14,61 +14,100 @@ jobs:
         app: [customer, driver, admin]
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
+
       - name: Generate Android platform files
         working-directory: apps/${{ matrix.app }}
         run: flutter create --platforms=android .
-      - name: Install Firebase Android configuration and Gradle plugin
+
+      - name: Configure Firebase and Android application ID
         working-directory: apps/${{ matrix.app }}
         shell: bash
+        env:
+          APP_NAME: ${{ matrix.app }}
         run: |
           set -euo pipefail
           cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
-          import os, re
-          root = Path("android")
-          settings = root / "settings.gradle.kts"
-          app_kts = root / "app" / "build.gradle.kts"
-          app_groovy = root / "app" / "build.gradle"
-          package = {
+          import os
+          import re
+
+          app = os.environ["APP_NAME"]
+          package_ids = {
               "customer": "com.alsaree3.customer",
               "driver": "com.alsaree3.captain",
               "admin": "com.alsaree3.admin",
-          }[os.environ.get("APP_NAME", "${{ matrix.app }}")]
-          if settings.exists():
-              s = settings.read_text()
-              if "com.google.gms.google-services" not in s:
-                  s = s.replace("plugins {", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
+          }
+          package = package_ids[app]
+          android = Path("android")
+
+          settings = next((p for p in [android / "settings.gradle.kts", android / "settings.gradle"] if p.exists()), None)
+          if settings is None:
+              raise SystemExit("Gradle settings file was not generated")
+
+          s = settings.read_text()
+          if "com.google.gms.google-services" not in s:
+              if settings.suffix == ".kts":
+                  line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
+              else:
+                  line = "    id 'com.google.gms.google-services' version '4.4.2' apply false"
+              s, count = re.subn(r"plugins\\s*\\{", lambda m: m.group(0) + "\\n" + line, s, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate plugins block in Gradle settings")
               settings.write_text(s)
-          elif (root / "settings.gradle").exists():
-              p = root / "settings.gradle"
-              s = p.read_text()
-              if "com.google.gms.google-services" not in s:
-                  s = s.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
-              p.write_text(s)
-          if app_kts.exists():
-              s = app_kts.read_text()
-              if 'id("com.google.gms.google-services")' not in s:
-                  s = s.replace("plugins {", 'plugins {\\n    id("com.google.gms.google-services")', 1)
-              s = re.sub(r'applicationId\\s*=\\s*"[^"]+"', f'applicationId = "{package}"', s, count=1)
-              app_kts.write_text(s)
-          elif app_groovy.exists():
-              s = app_groovy.read_text()
-              if "com.google.gms.google-services" not in s:
-                  s = s.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services'", 1)
-              s = re.sub(r'applicationId\\s+"[^"]+"', f'applicationId "{package}"', s, count=1)
-              app_groovy.write_text(s)
+
+          app_gradle = next((p for p in [android / "app" / "build.gradle.kts", android / "app" / "build.gradle"] if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("App Gradle file was not generated")
+
+          s = app_gradle.read_text()
+          if "com.google.gms.google-services" not in s:
+              if app_gradle.suffix == ".kts":
+                  plugin_line = '    id("com.google.gms.google-services")'
+              else:
+                  plugin_line = "    id 'com.google.gms.google-services'"
+              s, count = re.subn(r"plugins\\s*\\{", lambda m: m.group(0) + "\\n" + plugin_line, s, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate app plugins block")
+          s, count = re.subn(r'applicationId\\s*(?:=\\s*)?["\\'][^"\\']+["\\']', lambda m: ('applicationId = "' + package + '"' if app_gradle.suffix == ".kts" else 'applicationId "' + package + '"'), s, count=1)
+          if count != 1:
+              raise SystemExit("Could not set applicationId in app Gradle file")
+          app_gradle.write_text(s)
+          PY
+
+      - name: Validate Firebase package configuration
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import os
+          expected = {
+              "customer": "com.alsaree3.customer",
+              "driver": "com.alsaree3.captain",
+              "admin": "com.alsaree3.admin",
+          }[os.environ["APP_NAME"]]
+          data = json.loads(Path("android/app/google-services.json").read_text())
+          packages = [c["client_info"]["android_client_info"]["package_name"] for c in data["client"]]
+          if expected not in packages:
+              raise SystemExit(f"Firebase config does not contain {expected}")
+          print(f"Firebase config OK for {expected}")
           PY
         env:
           APP_NAME: ${{ matrix.app }}
+
       - name: Build release APK
         working-directory: apps/${{ matrix.app }}
         run: flutter build apk --release
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: 3alSaree3-${{ matrix.app }}-apk
           path: apps/${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
