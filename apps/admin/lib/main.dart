@@ -49,7 +49,7 @@ class AdminMapScreen extends StatelessWidget {
             SizedBox(height: 5),
             Text('الخريطة الأساسية جاهزة. عرض مواقع الكباتن والرحلات الفعلية سيظهر بعد ربط تسجيل الدخول وبث المواقع بقاعدة البيانات.',
               style: TextStyle(color: Colors.white70)),
-          ]))),
+          ])))),
     ]),
   );
 }
