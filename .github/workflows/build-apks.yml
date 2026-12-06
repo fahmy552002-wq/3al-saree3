@@ -3,7 +3,7 @@ name: Build Android APKs
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, firebase-setup]
 
 jobs:
   build:
@@ -20,6 +20,50 @@ jobs:
       - name: Generate Android platform files
         working-directory: apps/${{ matrix.app }}
         run: flutter create --platforms=android .
+      - name: Install Firebase Android configuration and Gradle plugin
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          root = Path("android")
+          settings = root / "settings.gradle.kts"
+          app_kts = root / "app" / "build.gradle.kts"
+          app_groovy = root / "app" / "build.gradle"
+          package = {
+              "customer": "com.alsaree3.customer",
+              "driver": "com.alsaree3.captain",
+              "admin": "com.alsaree3.admin",
+          }[os.environ.get("APP_NAME", "${{ matrix.app }}")]
+          if settings.exists():
+              s = settings.read_text()
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace("plugins {", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
+              settings.write_text(s)
+          elif (root / "settings.gradle").exists():
+              p = root / "settings.gradle"
+              s = p.read_text()
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
+              p.write_text(s)
+          if app_kts.exists():
+              s = app_kts.read_text()
+              if 'id("com.google.gms.google-services")' not in s:
+                  s = s.replace("plugins {", 'plugins {\\n    id("com.google.gms.google-services")', 1)
+              s = re.sub(r'applicationId\\s*=\\s*"[^"]+"', f'applicationId = "{package}"', s, count=1)
+              app_kts.write_text(s)
+          elif app_groovy.exists():
+              s = app_groovy.read_text()
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace("plugins {", "plugins {\\n    id 'com.google.gms.google-services'", 1)
+              s = re.sub(r'applicationId\\s+"[^"]+"', f'applicationId "{package}"', s, count=1)
+              app_groovy.write_text(s)
+          PY
+        env:
+          APP_NAME: ${{ matrix.app }}
       - name: Build release APK
         working-directory: apps/${{ matrix.app }}
         run: flutter build apk --release
