@@ -164,5 +164,11 @@ exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
     createdAt: existing.createdAt || Date.now(),
     updatedAt: Date.now()
   });
+  // A new account may self-provision only the low-privilege customer role.
+  // Driver and admin privileges must be granted by an existing administrator.
+  const claims = user.customClaims || {};
+  if (appType === "customer" && !claims.role) {
+    await require("firebase-admin/auth").getAuth().setCustomUserClaims(user.uid, { ...claims, role: "customer" });
+  }
   return { success: true, displayName };
 });
