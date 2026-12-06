@@ -28,7 +28,7 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   const destinationLat = Number(request.data?.destinationLat);
   const destinationLng = Number(request.data?.destinationLng);
   for (const [name, value] of Object.entries({ pickupLat, pickupLng, destinationLat, destinationLng })) {
-    if (!Number.isFinite(value) || value < -180 || value > 180) {
+    if (!Number.isFinite(value) || (name.endsWith("Lat") ? (value < -90 || value > 90) : (value < -180 || value > 180))) {
       throw new HttpsError("invalid-argument", "إحداثيات غير صحيحة: " + name);
     }
   }
