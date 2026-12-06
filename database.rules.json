@@ -3,10 +3,15 @@
     ".read": false,
     ".write": false,
     "rides": {
+      ".read": "auth != null && auth.token.role == 'admin'",
       "$rideId": {
-        ".read": "auth != null && (data.child('customerId').val() == auth.uid || data.child('driverId').val() == auth.uid || auth.token.role == 'admin' || (data.child('status').val() == 'searching' && auth.token.role == 'driver'))",
+        ".read": "auth != null && (data.child('customerId').val() == auth.uid || data.child('driverId').val() == auth.uid || auth.token.role == 'admin')",
         ".write": false
       }
+    },
+    "rideRequests": {
+      ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')",
+      ".write": false
     },
     "users": {
       "$uid": {
