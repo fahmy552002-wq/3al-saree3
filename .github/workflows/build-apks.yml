@@ -3,7 +3,7 @@ name: Build Android APKs
 on:
   workflow_dispatch:
   push:
-    branches: [main, firebase-setup]
+    branches: [main, firebase-setup, production-mvp]
 
 jobs:
   build:
