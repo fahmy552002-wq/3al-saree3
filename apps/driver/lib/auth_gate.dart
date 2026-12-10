@@ -74,10 +74,9 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _authorize(User user) async {
-    final profile = (await FirebaseDatabase.instance.ref('users/${user.uid}').get()).value;
-    final role = profile is Map ? profile['appType'] : null;
-    final approved = profile is Map && profile['approved'] == true;
-    if (role == 'driver' && approved) {
+    final token = await user.getIdTokenResult(true);
+    final role = token.claims?['role'];
+    if (role == 'driver' || role == 'admin') {
       if (mounted) setState(() { _authorized = true; _pending = false; _busy = false; });
     } else {
       if (mounted) setState(() { _pending = true; _busy = false; });
