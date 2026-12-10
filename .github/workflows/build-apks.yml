@@ -3,7 +3,11 @@ name: Build Android APKs
 on:
   workflow_dispatch:
   push:
-    branches: [main, firebase-setup, production-mvp]
+    branches: [production-mvp]
+
+concurrency:
+  group: alsaree3-android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
