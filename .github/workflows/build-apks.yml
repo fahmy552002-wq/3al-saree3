@@ -3,7 +3,7 @@ name: Build Android APKs
 on:
   workflow_dispatch:
   push:
-    branches: [production-mvp]
+    branches: [production-mvp, feature/ride-dispatch-admin-vehicles]
 
 concurrency:
   group: alsaree3-android-build-${{ github.ref }}
