@@ -109,6 +109,7 @@ class _DriverMapScreenState extends State<DriverMapScreen> {
       Expanded(child: StreamBuilder<DatabaseEvent>(
         stream: db.ref('rideRequests').onValue,
         builder: (context, snap) {
+          if (!online) return const Center(child: Text('فعّل حالة التوفر حتى تظهر لك الطلبات الجديدة.'));
           if (snap.hasError) return Center(child: Text('تعذر تحميل الطلبات: ${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: gold));
           final raw = snap.data!.snapshot.value;
