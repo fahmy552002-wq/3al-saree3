@@ -62,7 +62,7 @@ jobs:
           else:
               mirror = 'maven { url "https://maven-central-eu.storage-download.googleapis.com/maven2/" }'
           if mirror not in settings_text:
-              settings_text = settings_text.replace("repositories {", "repositories {\\n        " + mirror, 2)
+              settings_text = settings_text.replace("repositories {", "repositories {\n        " + mirror, 2)
           if "com.google.gms.google-services" not in settings_text:
               lines = settings_text.splitlines()
               block = next((i for i, value in enumerate(lines) if value.strip() == "plugins {"), None)
