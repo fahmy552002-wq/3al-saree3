@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 const _gold = Color(0xFFFFC928);
 const _ink = Color(0xFF101010);
@@ -27,12 +27,12 @@ class _AuthGateState extends State<AuthGate> {
 
   String? _phoneE164() {
     var p = _phone.text.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (p.startsWith('00')) p = '+\${p.substring(2)}';
-    if (p.startsWith('0')) p = '+20\${p.substring(1)}';
-    if (RegExp(r'^[0-9]+$').hasMatch(p)) p = '+\$p';
-    return RegExp(r'^\\+[1-9][0-9]{8,14}$').hasMatch(p) ? p : null;
+    if (p.startsWith('00')) p = '+${p.substring(2)}';
+    if (p.startsWith('0')) p = '+20${p.substring(1)}';
+    if (RegExp(r'^[0-9]+$').hasMatch(p)) p = '+$p';
+    return RegExp(r'^\+[1-9][0-9]{8,14}$').hasMatch(p) ? p : null;
   }
-  String _email(String p) => '\${p.substring(1)}@login.alsaree3.invalid';
+  String _email(String p) => '${p.substring(1)}@login.alsaree3.invalid';
 
   Future<void> _submit() async {
     final phone = _phoneE164(), pass = _password.text;
@@ -48,8 +48,12 @@ class _AuthGateState extends State<AuthGate> {
       UserCredential result;
       if (_register) {
         result = await _auth.createUserWithEmailAndPassword(email: mail, password: pass);
-        await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('saveProfile').call({
-          'displayName': _name.text.trim(), 'appType': appType, 'phoneNumber': phone,
+        await FirebaseDatabase.instance.ref('users/${result.user!.uid}').set({
+          'displayName': _name.text.trim(),
+          'appType': appType,
+          'phoneNumber': phone,
+          'createdAt': ServerValue.timestamp,
+          'updatedAt': ServerValue.timestamp,
         });
         await result.user!.getIdToken(true);
       } else {
@@ -61,11 +65,11 @@ class _AuthGateState extends State<AuthGate> {
         'email-already-in-use' => 'الحساب موجود بالفعل. اختار تسجيل الدخول.',
         'user-not-found' || 'wrong-password' || 'invalid-credential' => 'رقم الموبايل أو كلمة المرور غير صحيحة.',
         'weak-password' => 'اختار كلمة مرور أقوى.',
-        _ => 'تعذر إتمام العملية: \${e.message ?? e.code}',
+        _ => 'تعذر إتمام العملية: ${e.message ?? e.code}',
       };
       if (mounted) setState(() { _busy = false; _error = msg; });
     } catch (e) {
-      if (mounted) setState(() { _busy = false; _error = 'حدث خطأ أثناء إعداد الحساب: \$e'; });
+      if (mounted) setState(() { _busy = false; _error = 'حدث خطأ أثناء إعداد الحساب: $e'; });
     }
   }
 
@@ -94,7 +98,7 @@ class _AuthGateState extends State<AuthGate> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && !_busy && !_authorized && !_pending) {
               setState(() => _busy = true);
-              _authorize(user).catchError((e) { if (mounted) setState(() { _busy = false; _error = 'تعذر التحقق من الصلاحيات: \$e'; }); });
+              _authorize(user).catchError((e) { if (mounted) setState(() { _busy = false; _error = 'تعذر التحقق من الصلاحيات: $e'; }); });
             }
           });
           return const Scaffold(backgroundColor: _ink, body: Center(child: CircularProgressIndicator(color: _gold)));
