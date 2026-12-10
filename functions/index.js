@@ -70,7 +70,7 @@ exports.acceptRide = onCall({ region: "europe-west1" }, async (request) => {
   const rideId = requiredText(request.data?.rideId, "rideId");
   const ref = db.ref(`rides/${rideId}`);
   const result = await ref.transaction((ride) => {
-    if (!ride || ride.status !== "searching" || ride.driverId) return;
+    if (!ride || !["searching", "assigned"].includes(ride.status) || (ride.driverId && ride.driverId !== request.auth.uid)) return;
     ride.driverId = request.auth.uid;
     ride.status = "accepted";
     ride.updatedAt = Date.now();
@@ -101,7 +101,7 @@ exports.updateRideStatus = onCall({ region: "europe-west1" }, async (request) =>
     if (!ride) return;
     if (role !== "admin" && ride.driverId !== request.auth.uid) return;
     const allowed = {
-      accepted: ["arrived", "cancelled"],
+      assigned: ["arrived", "cancelled"],\n      accepted: ["arrived", "cancelled"],
       arrived: ["in_progress", "cancelled"],
       in_progress: ["completed"]
     };
