@@ -10,28 +10,54 @@
       }
     },
     "customerRides": {
-      "$uid": { ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')", ".write": false }
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
+        ".write": false
+      }
     },
     "driverRides": {
-      "$uid": { ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')", ".write": false }
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
+        ".write": false
+      }
     },
-    "rideRequests": { ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')", ".write": false },
+    "rideRequests": {
+      ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')",
+      ".write": false
+    },
     "driverLocations": {
       ".read": "auth != null && (auth.token.role == 'driver' || auth.token.role == 'admin')",
-      "$uid": { ".write": false }
+      "$uid": {
+        ".write": false
+      }
     },
     "users": {
       "$uid": {
         ".read": "auth != null && (auth.uid == $uid || auth.token.role == 'admin')",
         ".write": "auth != null && auth.uid == $uid",
-        "displayName": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40" },
-        "phoneNumber": { ".validate": "newData.isString() && newData.val().length <= 16" },
-        "appType": { ".validate": "newData.val() == 'customer' || newData.val() == 'driver'" },
-        "createdAt": { ".validate": "newData.exists()" },
-        "updatedAt": { ".validate": "newData.exists()" },
-        "approved": { ".write": false },
-        "$other": { ".validate": false }
-      }
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
+        },
+        "phoneNumber": {
+          ".validate": "newData.isString() && newData.val().length <= 16"
+        },
+        "appType": {
+          ".validate": "newData.val() == 'customer' || newData.val() == 'driver'"
+        },
+        "createdAt": {
+          ".validate": "newData.exists()"
+        },
+        "updatedAt": {
+          ".validate": "newData.exists()"
+        },
+        "approved": {
+          ".write": false
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      ".read": "auth != null && auth.token.role == 'admin'"
     }
   }
 }
