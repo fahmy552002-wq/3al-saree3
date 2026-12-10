@@ -148,7 +148,7 @@ exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "سجل الدخول برقم الهاتف أولاً.");
   const displayName = requiredText(request.data?.displayName, "displayName");
   const phoneNumber = requiredText(request.data?.phoneNumber, "phoneNumber");
-  if (!/^\\+[1-9][0-9]{8,14}$/.test(phoneNumber)) throw new HttpsError("invalid-argument", "رقم الهاتف غير صحيح.");
+  if (!/^\+[1-9][0-9]{8,14}$/.test(phoneNumber)) throw new HttpsError("invalid-argument", "رقم الهاتف غير صحيح.");
   if (displayName.length < 2 || displayName.length > 40) {
     throw new HttpsError("invalid-argument", "اسم المستخدم يجب أن يكون من حرفين إلى 40 حرفاً.");
   }
