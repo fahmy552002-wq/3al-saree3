@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 const _gold = Color(0xFFFFC928);
 const _ink = Color(0xFF101010);
@@ -59,6 +60,12 @@ class _AuthGateState extends State<AuthGate> {
       } else {
         result = await _auth.signInWithEmailAndPassword(email: mail, password: pass);
       }
+      final profileSnap = await FirebaseDatabase.instance.ref('users/${result.user!.uid}').get();
+      final profile = profileSnap.value is Map ? Map<String, dynamic>.from(profileSnap.value as Map) : <String, dynamic>{};
+      final displayName = _register ? _name.text.trim() : (profile['displayName']?.toString() ?? 'عميل');
+      await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('saveProfile').call({
+        'displayName': displayName, 'phoneNumber': phone, 'appType': 'customer',
+      });
       await _authorize(result.user!);
     } on FirebaseAuthException catch (e) {
       final msg = switch (e.code) {
