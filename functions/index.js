@@ -174,3 +174,33 @@ exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
   }
   return { success: true, displayName };
 });
+
+
+// Assign a searching ride to a specific approved driver from the admin app.
+exports.assignRide = onCall({ region: "europe-west1" }, async (request) => {
+  requireRole(request, "admin");
+  const rideId = requiredText(request.data?.rideId, "rideId");
+  const driverUid = requiredText(request.data?.driverUid, "driverUid");
+  const { getAuth } = require("firebase-admin/auth");
+  const driver = await getAuth().getUser(driverUid);
+  if (driver.customClaims?.role !== "driver") {
+    throw new HttpsError("failed-precondition", "الحساب المحدد ليس كابتن معتمداً.");
+  }
+  const ref = db.ref("rides/" + rideId);
+  const result = await ref.transaction((ride) => {
+    if (!ride || ride.status !== "searching" || ride.driverId) return;
+    ride.driverId = driverUid;
+    ride.status = "assigned";
+    ride.assignedBy = request.auth.uid;
+    ride.updatedAt = Date.now();
+    return ride;
+  }, undefined, false);
+  if (!result.committed) throw new HttpsError("aborted", "الرحلة لم تعد متاحة للتعيين.");
+  const ride = result.snapshot.val();
+  const updates = {};
+  updates["rideRequests/" + rideId] = null;
+  updates["customerRides/" + ride.customerId + "/" + rideId] = ride;
+  updates["driverRides/" + driverUid + "/" + rideId] = ride;
+  await db.ref().update(updates);
+  return { rideId, driverUid, status: "assigned" };
+});
