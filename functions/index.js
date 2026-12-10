@@ -49,14 +49,14 @@ exports.createRide = onCall({ region: "europe-west1", enforceAppCheck: false }, 
   const ride = {
     customerId: request.auth.uid,
     driverId: null,
-    pickup, destination, pickupLat, pickupLng, destinationLat, destinationLng, vehicle, area,
+    pickup, destination, pickupLat, pickupLng, destinationLat, destinationLng, vehicle, capacity: vehicle === 'car' ? 4 : 1, area,
     distanceKm: km, ratePerKm: rate,
     fare, serviceFee, total: fare + serviceFee,
     status: "searching",
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
-  const requestCard = { pickup, destination, vehicle, area, distanceKm: km, estimatedTotal: ride.total, createdAt: ride.createdAt };
+  const requestCard = { pickup, destination, vehicle, capacity: ride.capacity, area, distanceKm: km, estimatedTotal: ride.total, createdAt: ride.createdAt };
   const updates = {};
   updates["rides/" + ref.key] = ride;
   updates["rideRequests/" + ref.key] = { ...requestCard, pickupLat, pickupLng, destinationLat, destinationLng };
