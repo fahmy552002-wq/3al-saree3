@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'auth_gate.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -119,8 +120,15 @@ class _DriverMapScreenState extends State<DriverMapScreen> {
       const Divider(),
       const Padding(padding: EdgeInsets.all(8), child: Align(alignment: Alignment.centerRight, child: Text('رحلات مخصصة لك', style: TextStyle(color: gold, fontWeight: FontWeight.bold)))),
       SizedBox(height: 170, child: StreamBuilder<DatabaseEvent>(
-        stream: db.ref('driverRides/${FirebaseDatabase.instance.ref().push().key}').onValue,
-        builder: (context, snap) => const Center(child: Text('ستظهر الرحلات التي تم تعيينها لحسابك هنا بعد ربط معرف الحساب.')),
+        stream: db.ref('driverRides/${FirebaseAuth.instance.currentUser!.uid}').onValue,
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: gold));
+          final raw = snap.data!.snapshot.value;
+          if (raw is! Map || raw.isEmpty) return const Center(child: Text('لا توجد رحلات مخصصة لك حالياً'));
+          final entries = raw.entries.where((e) => e.value is Map && (e.value['status'] == 'assigned')).toList();
+          if (entries.isEmpty) return const Center(child: Text('لا توجد رحلات في انتظار التأكيد'));
+          return ListView(children: entries.map((e) => rideCard(e.key.toString(), Map<String, dynamic>.from(e.value as Map), assigned: true)).toList());
+        },
       )),
     ]),
   );
