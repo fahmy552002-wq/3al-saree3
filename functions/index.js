@@ -147,6 +147,8 @@ exports.setUserRole = onCall({ region: "europe-west1" }, async (request) => {
 exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "سجل الدخول برقم الهاتف أولاً.");
   const displayName = requiredText(request.data?.displayName, "displayName");
+  const phoneNumber = requiredText(request.data?.phoneNumber, "phoneNumber");
+  if (!/^\\+[1-9][0-9]{8,14}$/.test(phoneNumber)) throw new HttpsError("invalid-argument", "رقم الهاتف غير صحيح.");
   if (displayName.length < 2 || displayName.length > 40) {
     throw new HttpsError("invalid-argument", "اسم المستخدم يجب أن يكون من حرفين إلى 40 حرفاً.");
   }
@@ -159,7 +161,7 @@ exports.saveProfile = onCall({ region: "europe-west1" }, async (request) => {
   const existing = (await profileRef.get()).val() || {};
   await profileRef.update({
     displayName,
-    phoneNumber: user.phoneNumber || request.auth.token.phone_number || null,
+    phoneNumber,
     appType,
     createdAt: existing.createdAt || Date.now(),
     updatedAt: Date.now()
