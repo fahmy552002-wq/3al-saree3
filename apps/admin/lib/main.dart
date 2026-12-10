@@ -29,7 +29,33 @@ class _AdminMapScreenState extends State<AdminMapScreen> {
   final Map<String, String> selectedDrivers = {};
   final Set<String> assigning = {};
 
-  Future<void> approveDriver(String uid) async {\n    try {\n      await functions.httpsCallable('setUserRole').call({'uid': uid, 'role': 'driver'});\n      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم اعتماد الكابتن وتفعيله لاستقبال الرحلات.')));\n    } on FirebaseFunctionsException catch (e) {\n      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'تعذر اعتماد الكابتن.')));\n    }\n  }\n\n  Widget driverApprovalList() => SizedBox(height: 112, child: StreamBuilder<DatabaseEvent>(\n    stream: db.ref('users').onValue,\n    builder: (context, snap) {\n      if (!snap.hasData || snap.data!.snapshot.value is! Map) return const Center(child: Text('تحميل قائمة الكباتن...'));\n      final raw = snap.data!.snapshot.value as Map;\n      final list = raw.entries.where((e) => e.value is Map && e.value['appType'] == 'driver').toList();\n      if (list.isEmpty) return const Center(child: Text('لا يوجد كباتن مسجلون بعد.'));\n      return ListView(scrollDirection: Axis.horizontal, children: list.map((e) {\n        final data = Map<String, dynamic>.from(e.value as Map);\n        return SizedBox(width: 210, child: Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [\n          Text(data['displayName']?.toString() ?? 'كابتن'),\n          TextButton(onPressed: () => approveDriver(e.key.toString()), child: const Text('اعتماد / تفعيل الكابتن')),\n        ]))));\n      }).toList());\n    },\n  ));\n\n  Future<void> assign(String rideId) async {
+  Future<void> approveDriver(String uid) async {
+    try {
+      await functions.httpsCallable('setUserRole').call({'uid': uid, 'role': 'driver'});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم اعتماد الكابتن وتفعيله لاستقبال الرحلات.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'تعذر اعتماد الكابتن.')));
+    }
+  }
+
+  Widget driverApprovalList() => SizedBox(height: 112, child: StreamBuilder<DatabaseEvent>(
+    stream: db.ref('users').onValue,
+    builder: (context, snap) {
+      if (!snap.hasData || snap.data!.snapshot.value is! Map) return const Center(child: Text('تحميل قائمة الكباتن...'));
+      final raw = snap.data!.snapshot.value as Map;
+      final list = raw.entries.where((e) => e.value is Map && e.value['appType'] == 'driver').toList();
+      if (list.isEmpty) return const Center(child: Text('لا يوجد كباتن مسجلون بعد.'));
+      return ListView(scrollDirection: Axis.horizontal, children: list.map<Widget>((e) {
+        final data = Map<String, dynamic>.from(e.value as Map);
+        return SizedBox(width: 210, child: Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(data['displayName']?.toString() ?? 'كابتن'),
+          TextButton(onPressed: () => approveDriver(e.key.toString()), child: const Text('اعتماد / تفعيل الكابتن')),
+        ]))));
+      }).toList());
+    },
+  ));
+
+  Future<void> assign(String rideId) async {
     final driverUid = selectedDrivers[rideId];
     if (driverUid == null || driverUid.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختار كابتن أولاً.'))); return;
@@ -70,7 +96,9 @@ class _AdminMapScreenState extends State<AdminMapScreen> {
         TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.alsaree3.admin', maxZoom: 19),
         RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors')], alignment: AttributionAlignment.bottomLeft),
       ])),
-      const Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Align(alignment: Alignment.centerRight, child: Text('اعتماد الكباتن', style: TextStyle(color: gold, fontWeight: FontWeight.bold)))),\n      driverApprovalList(),\n      const Padding(padding: EdgeInsets.all(10), child: Align(alignment: Alignment.centerRight, child: Text('جدول طلبات الرحلات الجديدة', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)))),
+      const Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Align(alignment: Alignment.centerRight, child: Text('اعتماد الكباتن', style: TextStyle(color: gold, fontWeight: FontWeight.bold)))),
+      driverApprovalList(),
+      const Padding(padding: EdgeInsets.all(10), child: Align(alignment: Alignment.centerRight, child: Text('جدول طلبات الرحلات الجديدة', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)))),
       Expanded(child: StreamBuilder<DatabaseEvent>(
         stream: db.ref('users').onValue,
         builder: (context, userSnap) {
@@ -91,7 +119,7 @@ class _AdminMapScreenState extends State<AdminMapScreen> {
               final raw = rideSnap.data!.snapshot.value;
               if (raw is! Map || raw.isEmpty) return const Center(child: Text('لا توجد طلبات جديدة حالياً'));
               final entries = raw.entries.where((e) => e.value is Map).toList();
-              return ListView(children: entries.map((e) => rideCard(e.key.toString(), Map.from(e.value as Map), drivers)).toList());
+              return ListView(children: entries.map<Widget>((e) => rideCard(e.key.toString(), Map<String, dynamic>.from(e.value as Map), drivers)).toList());
             },
           );
         },
