@@ -53,6 +53,6 @@ class _AuthGateState extends State<AuthGate> {
           const SizedBox(height: 18),
           FilledButton(onPressed: _busy ? null : _login, style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _ink, padding: const EdgeInsets.all(16)),
             child: _busy ? const CircularProgressIndicator(color: _ink) : const Text('تسجيل الدخول')),
-        ])))));
+        ]))))));
   }
 }
